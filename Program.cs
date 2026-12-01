@@ -173,6 +173,10 @@ while (cmdSource.GetNextCommand() is { } line && line.Length > 0)
 
             string fakeURI = $"https://example.com/bowtie-sent-schema-{dialectRun}-{seq.GetRawText()}.json";
 
+            // Bowtie asks for annotations only when it runs the annotation suite. They need a verbose collector, so
+            // the flag runs (the only ones it times) evaluate without one.
+            bool annotate = command.TryGetProperty("output"u8, out JsonElement output) && output.ValueEquals("annotations"u8);
+
             string testDescription = string.Empty;
 
             if (!testCase.TryGetProperty("tests"u8, out JsonElement tests) || tests.ValueKind != JsonValueKind.Array)
@@ -212,6 +216,12 @@ while (cmdSource.GetNextCommand() is { } line && line.Length > 0)
                         ReadOnlyMemory<byte> instance = test.TryGetProperty("instance"u8, out JsonElement instanceElement)
                             ? RawSlice(line, instanceElement)
                             : "null"u8.ToArray();
+                        if (annotate)
+                        {
+                            WriteAnnotatedResult(writer, schema, instance);
+                            continue;
+                        }
+
                         bool validationResult = schema.Validate(instance);
                         writer.WriteStartObject();
                         writer.WriteBoolean("valid"u8, validationResult);
@@ -289,6 +299,57 @@ void EndResponse()
     stdout.Write(response.WrittenSpan);
     stdout.WriteByte((byte)'\n');
     stdout.Flush();
+}
+
+// Evaluates an instance with a verbose collector and writes its validity with the annotations the collector holds.
+// An instance that is not valid has no annotations.
+static void WriteAnnotatedResult(Utf8JsonWriter writer, JsonSchema schema, ReadOnlyMemory<byte> instance)
+{
+    using var collector = Corvus.Text.Json.JsonSchemaResultsCollector.Create(Corvus.Text.Json.JsonSchemaResultsLevel.Verbose);
+    bool valid = schema.Validate(instance, collector);
+
+    writer.WriteStartObject();
+    writer.WriteBoolean("valid"u8, valid);
+    writer.WriteStartArray("annotations"u8);
+
+    if (valid)
+    {
+        foreach (Corvus.Text.Json.JsonSchemaAnnotationProducer.Annotation annotation in Corvus.Text.Json.JsonSchemaAnnotationProducer.EnumerateAnnotations(collector))
+        {
+            // The collector gives the keyword as a JSON Pointer token, and the location of the schema it is in.
+            // Bowtie wants the keyword itself, and the location of the keyword.
+            string token = annotation.GetKeywordText();
+            writer.WriteStartObject();
+            writer.WriteString("keyword"u8, token.Replace("~1", "/").Replace("~0", "~"));
+            writer.WriteString("instanceLocation"u8, annotation.InstanceLocation);
+            writer.WriteString("keywordLocation"u8, $"{annotation.GetSchemaLocationFragmentText()}/{PercentEncode(token)}");
+            writer.WritePropertyName("annotation"u8);
+            writer.WriteRawValue(annotation.Value);
+            writer.WriteEndObject();
+        }
+    }
+
+    writer.WriteEndArray();
+    writer.WriteEndObject();
+}
+
+// Percent-encodes text as a URI fragment does, keeping the characters that a fragment allows.
+static string PercentEncode(string text)
+{
+    StringBuilder builder = new(text.Length);
+    foreach (byte value in Encoding.UTF8.GetBytes(text))
+    {
+        if (char.IsAsciiLetterOrDigit((char)value) || "-._~!$&'()*+,;=:@/?"u8.Contains(value))
+        {
+            builder.Append((char)value);
+        }
+        else
+        {
+            builder.Append('%').Append(value.ToString("X2"));
+        }
+    }
+
+    return builder.ToString();
 }
 
 // The raw UTF-8 text of an element, as a slice of the command line it was parsed from (JsonDocument does not copy
