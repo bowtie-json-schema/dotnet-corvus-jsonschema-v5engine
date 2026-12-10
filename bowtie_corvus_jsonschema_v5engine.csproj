@@ -20,6 +20,6 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Corvus.Text.Json.Validator" Version="5.8.13" />
+    <PackageReference Include="Corvus.Text.Json.Validator" Version="5.8.14" />
   </ItemGroup>
 </Project>
