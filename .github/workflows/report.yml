@@ -24,4 +24,4 @@ jobs:
     permissions:
       contents: write # to publish the report release
       packages: read # to pull the harness's own image
-    uses: bowtie-json-schema/bowtie/.github/workflows/harness-report.yml@a63ee398b23df02330d2ff264cb843bac8e6c241 # main
+    uses: bowtie-json-schema/bowtie/.github/workflows/harness-report.yml@5785dd5f8426c79a18c1aea8a77cada0d47b866a # main
