@@ -27,7 +27,7 @@ jobs:
       latest-version: ${{ steps.version.outputs.value }}
     steps:
       - name: Install Bowtie
-        uses: bowtie-json-schema/bowtie@a63ee398b23df02330d2ff264cb843bac8e6c241 # main
+        uses: bowtie-json-schema/bowtie@5785dd5f8426c79a18c1aea8a77cada0d47b866a # main
 
       - name: Compute implementation name
         id: impl
