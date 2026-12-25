@@ -3,10 +3,13 @@ ARG TARGETARCH
 
 # Native AOT needs a C toolchain. The arm64 image is cross-compiled on the amd64 build host: Ubuntu keeps its
 # arm64 packages on ports.ubuntu.com, so that archive is added (and the stock one pinned to the host architecture)
-# before the arm64 cross toolchain and zlib are installed.
+# before the arm64 cross toolchain and zlib are installed. The archive's suites are those of the Ubuntu release the
+# SDK image is built on, read from the image: the two architectures' packages must be the same versions, and the
+# image's release changes under the same tag (11.0.101 moved from noble to resolute).
 RUN if [ "${TARGETARCH}" = "arm64" ] && [ "$(dpkg --print-architecture)" != "arm64" ]; then \
-        sed -i 's/^Components: .*/&\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources \
-        && printf 'Types: deb\nURIs: http://ports.ubuntu.com/ubuntu-ports\nSuites: noble noble-updates noble-security\nComponents: main universe\nArchitectures: arm64\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu-ports-arm64.sources \
+        suite="$(. /etc/os-release && echo "${VERSION_CODENAME}")" \
+        && sed -i 's/^Components: .*/&\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources \
+        && printf 'Types: deb\nURIs: http://ports.ubuntu.com/ubuntu-ports\nSuites: %s %s-updates %s-security\nComponents: main universe\nArchitectures: arm64\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${suite}" "${suite}" "${suite}" > /etc/apt/sources.list.d/ubuntu-ports-arm64.sources \
         && dpkg --add-architecture arm64 \
         && apt-get update \
         && apt-get install -y --no-install-recommends clang zlib1g-dev gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu zlib1g-dev:arm64; \
