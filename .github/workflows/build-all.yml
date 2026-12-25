@@ -44,7 +44,7 @@ jobs:
       attestations: write # needed for build provenance attestation
       packages: write # needed for pushing to ghcr.io
       artifact-metadata: write # needed for build provenance attestation
-    uses: bowtie-json-schema/bowtie/.github/workflows/harness-ci.yml@a63ee398b23df02330d2ff264cb843bac8e6c241 # main
+    uses: bowtie-json-schema/bowtie/.github/workflows/harness-ci.yml@546a81fecfedd572e71600ddc552de0612d6459b # main
     with:
       ref: ${{ matrix.revision }}
       publish: true
